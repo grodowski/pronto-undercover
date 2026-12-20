@@ -9,7 +9,7 @@ RSpec.describe Pronto::Undercover do
     let(:patches) { [] } # pronto-undercover uses own git wrapper for now
     let(:valid_config) do
       {
-        'lcov' => 'coverage/lcov/fixtures.lcov',
+        'simplecov' => 'coverage/fixtures_coverage.json',
         'path' => '.',
         'ruby-syntax' => 'ruby34',
         'include-files' => '*.rb,Rakefile',
@@ -29,14 +29,18 @@ RSpec.describe Pronto::Undercover do
       # pronto-undercover only runs in current workdir for now
       before { Dir.chdir(test_repo_path) }
       after { Dir.chdir(__dir__) }
+      # runs first, in the fixtures directory, so a failed example leaves no config behind
+      after { FileUtils.rm_f('.pronto.yml') }
 
       it 'reports undercover warnings as messages with' do
+        write_config(valid_config)
         results = Pronto.run(:staged, 'test.git', nil)
 
         expect(results.size).to eq(3)
       end
 
       it 'reports severity, text, filename and line number' do
+        write_config(valid_config)
         results = Pronto.run(:staged, 'test.git', nil)
 
         msg = results.find { |r| r.msg =~ /instance method foo/ }
@@ -55,7 +59,7 @@ RSpec.describe Pronto::Undercover do
 
         expect(Undercover::Report)
           .to receive(:new).and_wrap_original do |m, changeset, opts, coverage_adapter|
-          expect(opts.lcov).to eq('coverage/lcov/fixtures.lcov')
+          expect(opts.simplecov_resultset).to eq('coverage/fixtures_coverage.json')
           expect(opts.path).to eq('.')
           expect(opts.syntax_version).to eq('ruby34')
           expect(opts.glob_allow_filters).to eq(['*.rb', 'Rakefile'])
@@ -69,8 +73,8 @@ RSpec.describe Pronto::Undercover do
         delete_config
       end
 
-      it 'prints a warning message with no available lcov file' do
-        write_config('lcov' => 'does_not_exist')
+      it 'prints a warning message with no available coverage file' do
+        write_config('simplecov' => 'does_not_exist')
 
         errmsg = 'Could not open file! No such file or ' \
                  "directory @ rb_sysopen - does_not_exist\n"
@@ -98,12 +102,10 @@ RSpec.describe Pronto::Undercover do
         delete_config
       end
 
-      context 'with JSON formatter option' do
-        it 'correctly reports on a patch inside of a changed file from JSON report' do
-          config = valid_config.merge('simplecov' => 'coverage/fixtures_coverage.json')
-          write_config(config)
+      context 'with a JSON report' do
+        it 'reads coverage with the SimpleCov result adapter' do
+          write_config(valid_config)
 
-          expect_any_instance_of(Undercover::LcovParser).to receive(:coverage).never
           expect_any_instance_of(
             Undercover::SimplecovResultAdapter
           ).to receive(:coverage).at_least(:once).and_call_original
@@ -124,9 +126,25 @@ RSpec.describe Pronto::Undercover do
         end
       end
 
+      it 'warns and reports nothing when the lcov option is set' do
+        write_config('lcov' => 'coverage/lcov/fixtures.lcov')
+
+        expect(Undercover::Report).not_to receive(:new)
+        expect { expect(Pronto.run(:staged, 'test.git', nil)).to be_empty }
+          .to output(/LCOV reports are no longer supported. Replace the lcov option/).to_stderr
+
+        delete_config
+      end
+
+      it 'warns and reports nothing without a coverage report' do
+        # no config, and the fixtures have no coverage/coverage.json
+        expect(Undercover::Report).not_to receive(:new)
+        expect { expect(Pronto.run(:staged, 'test.git', nil)).to be_empty }
+          .to output(/no coverage report found at coverage\/coverage.json/).to_stderr
+      end
+
       it 'accepts include-files and exclude-files options' do
         config = valid_config.merge(
-          'simplecov' => 'coverage/fixtures_coverage.json',
           'include-files' => '*.rb',
           'exclude-files' => 'module.rb'
         )

@@ -32,21 +32,21 @@ RSpec.describe Pronto::PatchChangeset do
   end
 
   describe '#validate' do
-    let(:lcov_path) { 'spec/fixtures/coverage/lcov/fixtures.lcov' }
+    let(:coverage_path) { 'spec/fixtures/coverage/fixtures_coverage.json' }
 
     it 'returns :no_changes if patches is empty' do
       allow(changeset).to receive(:file_paths) { [] }
-      expect(changeset.validate(lcov_path)).to eq(:no_changes)
+      expect(changeset.validate(coverage_path)).to eq(:no_changes)
     end
 
-    it 'returns :stale_coverage if lcov mktime is older than last_modified' do
-      FileUtils.touch(lcov_path, mtime: Pronto::PatchChangeset::T_ZERO)
-      expect(changeset.validate(lcov_path)).to eq(:stale_coverage)
+    it 'returns :stale_coverage if the coverage report mtime is older than last_modified' do
+      FileUtils.touch(coverage_path, mtime: Pronto::PatchChangeset::T_ZERO)
+      expect(changeset.validate(coverage_path)).to eq(:stale_coverage)
     end
 
     it 'returns nil otherwise' do
-      FileUtils.touch(lcov_path, mtime: Time.now)
-      expect(changeset.validate(lcov_path)).to eq(nil)
+      FileUtils.touch(coverage_path, mtime: Time.now)
+      expect(changeset.validate(coverage_path)).to eq(nil)
     end
   end
 end

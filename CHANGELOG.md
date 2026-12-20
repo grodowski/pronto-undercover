@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Removed
+- **Breaking:** LCOV support. The `lcov` option in `.pronto.yml` now prints a warning and reports nothing, as does a missing coverage report. Use `simplecov` with the JSON report of `SimpleCov::Formatter::Undercover`, `coverage/coverage.json` by default
 
 ## [0.4.1] - 2026-10-17
 ### Changed

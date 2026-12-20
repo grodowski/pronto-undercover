@@ -9,6 +9,12 @@ module Pronto
   # Runner class for undercover
   class Undercover < Runner
     DEFAULT_LEVEL = :warning
+    LCOV_REMOVED_WARNING = 'pronto-undercover: LCOV reports are no longer supported. ' \
+                           'Replace the lcov option in .pronto.yml with simplecov ' \
+                           'and the JSON report of SimpleCov::Formatter::Undercover'
+    NO_COVERAGE_WARNING = 'pronto-undercover: no coverage report found at ' \
+                          'coverage/coverage.json, set its path with the simplecov ' \
+                          'option in .pronto.yml'
 
     def initialize(patches, _commit = nil)
       super
@@ -17,7 +23,7 @@ module Pronto
 
     # @return Array[Pronto::Message]
     def run
-      return [] if !@patches || @patches.none?
+      return [] unless runnable?
 
       @patches
         .select { |patch| valid_patch?(patch) }
@@ -29,6 +35,21 @@ module Pronto
     end
 
     private
+
+    # Warns, and is false, when the configuration names no usable coverage report
+    def runnable?
+      return false if !@patches || @patches.none?
+
+      error = coverage_config_error
+      warn(error) if error
+      error.nil?
+    end
+
+    def coverage_config_error
+      return LCOV_REMOVED_WARNING if undercover_config&.key?('lcov')
+
+      NO_COVERAGE_WARNING unless undercover_options.simplecov_resultset
+    end
 
     def valid_patch?(patch)
       patch.additions.positive? && ruby_file?(patch.new_file_full_path)
@@ -57,13 +78,8 @@ module Pronto
     end
 
     def coverage_adapter
-      if undercover_options.simplecov_resultset
-        ::Undercover::SimplecovResultAdapter.parse(File.open(undercover_options.simplecov_resultset),
-                                                   undercover_options)
-      else
-        # TODO: lcov will be deprecated end of 2025 and we'll be able to refactor harder
-        ::Undercover::LcovParser.parse(File.open(undercover_options.lcov), undercover_options)
-      end
+      ::Undercover::SimplecovResultAdapter.parse(File.open(undercover_options.simplecov_resultset),
+                                                 undercover_options)
     end
 
     def offending_line_numbers(patch)
@@ -88,17 +104,22 @@ module Pronto
       'include-files' => '-f',
       'max-warnings' => '-w',
       'simplecov' => '-s',
-      'lcov' => '-l',
       'ruby-syntax' => '-r',
       'path' => '-p'
     }.freeze
 
+    # Pronto::Runner#config is pronto's own configuration
+    def undercover_config
+      @undercover_config ||= Pronto::ConfigFile.new.to_h['pronto-undercover']
+    end
+
     def undercover_options
-      config = Pronto::ConfigFile.new.to_h['pronto-undercover']
-      return ::Undercover::Options.new.parse([]) unless config
+      return ::Undercover::Options.new.parse([]) unless undercover_config
 
       opts = []
-      OPTS_MAPPING.each { |key, flag| opts << "#{flag}#{config[key]}" if config[key] }
+      OPTS_MAPPING.each do |key, flag|
+        opts << "#{flag}#{undercover_config[key]}" if undercover_config[key]
+      end
       @undercover_options ||= ::Undercover::Options.new.parse(opts)
     end
   end

@@ -38,10 +38,10 @@ module Pronto
       end
     end
 
-    def validate(lcov_report_path)
+    def validate(coverage_report_path)
       return :no_changes if file_paths.empty?
 
-      :stale_coverage if last_modified > File.mtime(lcov_report_path)
+      :stale_coverage if last_modified > File.mtime(coverage_report_path)
     end
 
     def filter_with(filter_set)

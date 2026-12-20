@@ -38,9 +38,10 @@ pronto-undercover:
   simplecov: path/to/project/coverage.json
   include-files: lib/**/*.rb,app/**/*.rb
   exclude-files: db/*,spec/*
-  lcov: path/to/project/coverage/report.lcov
   ruby-syntax: ruby34
 ```
+
+`simplecov` defaults to `coverage/coverage.json`, the report written by `SimpleCov::Formatter::Undercover` (see [undercover's setup](https://github.com/grodowski/undercover#setting-up-coverage-reporting)). LCOV reports are no longer supported: with an `lcov` option in `.pronto.yml`, pronto-undercover prints a warning and reports nothing.
 
 ## License
 
